@@ -5,76 +5,331 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>退休所需存款試算</title>
     <style>
-        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
-        .container { background: #f5f5f5; padding: 20px; border-radius: 10px; }
-        .slider-container { margin: 20px 0; }
-        .slider { width: 100%; height: 8px; border-radius: 5px; background: #ddd; }
-        .result { background: white; padding: 15px; border-radius: 5px; margin-top: 20px; }
-        .highlight { font-size: 24px; color: #e74c3c; font-weight: bold; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            animation: fadeIn 0.8s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            font-size: 2.2rem;
+            margin-bottom: 25px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .slider-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .slider-container {
+            background: #f8f9fa;
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid #e9ecef;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .slider-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: left 0.3s ease;
+        }
+        
+        .slider-container:hover::before {
+            left: 0;
+        }
+        
+        .slider-container:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .slider-container label {
+            display: block;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+        
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #dee2e6;
+            outline: none;
+            -webkit-appearance: none;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        .slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .slider-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #2c3e50;
+            text-align: center;
+            padding: 8px;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid #e9ecef;
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .result {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-top: 25px;
+            box-shadow: 0 15px 35px rgba(102, 126, 234, 0.3);
+            text-align: center;
+        }
+        
+        .result h3 {
+            font-size: 1.6rem;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+        
+        .highlight {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .highlight.savings {
+            background: rgba(231, 76, 60, 0.15);
+            border-color: rgba(231, 76, 60, 0.3);
+        }
+        
+        .highlight.monthly {
+            background: rgba(39, 174, 96, 0.15);
+            border-color: rgba(39, 174, 96, 0.3);
+        }
+        
+        .details {
+            margin-top: 20px;
+            padding: 18px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        
+        .detail-item {
+            text-align: center;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+        
+        .detail-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+        
+        .detail-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .slider-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .highlight {
+                font-size: 1.4rem;
+            }
+            
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>退休所需存款試算系統</h1>
+        <h1>💰 退休所需存款試算系統</h1>
         
-        <div class="slider-container">
-            <label for="currentAge">目前年齡：</label>
-            <input type="range" id="currentAge" class="slider" 
-                   min="20" max="60" step="1" value="30">
-            <div><span id="currentAgeValue">30</span> 歲</div>
-        </div>
-        
-        <div class="slider-container">
-            <label for="retirementAge">預計退休年齡：</label>
-            <input type="range" id="retirementAge" class="slider" 
-                   min="50" max="70" step="1" value="65">
-            <div><span id="retirementAgeValue">65</span> 歲</div>
-        </div>
-        
-        <div class="slider-container">
-            <label for="lifeExpectancy">預期壽命：</label>
-            <input type="range" id="lifeExpectancy" class="slider" 
-                   min="70" max="100" step="1" value="85">
-            <div><span id="lifeExpectancyValue">85</span> 歲</div>
-        </div>
-        
-        <div class="slider-container">
-            <label for="monthlyExpense">退休後每月花費：</label>
-            <input type="range" id="monthlyExpense" class="slider" 
-                   min="10000" max="150000" step="5000" value="30000">
-            <div>NT$ <span id="expenseValue">30,000</span></div>
-        </div>
-        
-        <div class="slider-container">
-            <label for="currentSavings">目前資金：</label>
-            <input type="range" id="currentSavings" class="slider" 
-                   min="0" max="5000000" step="50000" value="0">
-            <div>NT$ <span id="currentSavingsValue">0</span></div>
-        </div>
-        
-        <div class="slider-container">
-            <label for="annualReturn">年報酬率：</label>
-            <input type="range" id="annualReturn" class="slider" 
-                   min="0" max="8" step="0.5" value="2">
-            <div><span id="annualReturnValue">2.0</span> %</div>
-        </div>
-        
-        <div class="slider-container">
-            <label for="inflationRate">通膨率：</label>
-            <input type="range" id="inflationRate" class="slider" 
-                   min="0" max="5" step="0.1" value="1.5">
-            <div><span id="inflationRateValue">1.5</span> %</div>
+        <div class="slider-grid">
+            <div class="slider-container">
+                <label for="currentAge">👤 目前年齡</label>
+                <input type="range" id="currentAge" class="slider" 
+                       min="20" max="60" step="1" value="30">
+                <div class="slider-value"><span id="currentAgeValue">30</span> 歲</div>
+            </div>
+            
+            <div class="slider-container">
+                <label for="retirementAge">🏖️ 預計退休年齡</label>
+                <input type="range" id="retirementAge" class="slider" 
+                       min="50" max="70" step="1" value="65">
+                <div class="slider-value"><span id="retirementAgeValue">65</span> 歲</div>
+            </div>
+            
+            <div class="slider-container">
+                <label for="lifeExpectancy">⏰ 預期壽命</label>
+                <input type="range" id="lifeExpectancy" class="slider" 
+                       min="70" max="100" step="1" value="85">
+                <div class="slider-value"><span id="lifeExpectancyValue">85</span> 歲</div>
+            </div>
+            
+            <div class="slider-container">
+                <label for="monthlyExpense">💸 退休後每月花費</label>
+                <input type="range" id="monthlyExpense" class="slider" 
+                       min="10000" max="150000" step="5000" value="30000">
+                <div class="slider-value">NT$ <span id="expenseValue">30,000</span></div>
+            </div>
+            
+            <div class="slider-container">
+                <label for="currentSavings">💳 目前資金</label>
+                <input type="range" id="currentSavings" class="slider" 
+                       min="0" max="5000000" step="50000" value="0">
+                <div class="slider-value">NT$ <span id="currentSavingsValue">0</span></div>
+            </div>
+            
+            <div class="slider-container">
+                <label for="annualReturn">📈 年報酬率</label>
+                <input type="range" id="annualReturn" class="slider" 
+                       min="0" max="8" step="0.5" value="2">
+                <div class="slider-value"><span id="annualReturnValue">2.0</span> %</div>
+            </div>
+            
+            <div class="slider-container">
+                <label for="inflationRate">📊 通膨率</label>
+                <input type="range" id="inflationRate" class="slider" 
+                       min="0" max="5" step="0.1" value="1.5">
+                <div class="slider-value"><span id="inflationRateValue">1.5</span> %</div>
+            </div>
         </div>
         
         <div class="result">
-            <h3>計算結果</h3>
-            <div class="highlight">退休時所需存款：<span id="savingsResult">計算中...</span></div>
-            <div class="highlight" style="color: #27ae60; margin-top: 10px;">每月應存金額：<span id="monthlySavingsNeeded">計算中...</span></div>
+            <h3>🎯 計算結果</h3>
+            <div class="highlight savings">🏦 退休時所需存款：<span id="savingsResult">計算中...</span></div>
+            <div class="highlight monthly">💰 每月應存金額：<span id="monthlySavingsNeeded">計算中...</span></div>
             
-            <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #ddd; font-size: 14px; color: #666;">
-                <div>退休年數：<span id="retirementYears">22</span> 年</div>
-                <div>距離退休：<span id="yearsToRetirement">33</span> 年</div>
-                <div>實質報酬率：<span id="realReturn">0.49</span>% (扣除通膨後)</div>
+            <div class="details">
+                <div class="details-grid">
+                    <div class="detail-item">
+                        <div class="detail-label">退休年數</div>
+                        <div class="detail-value"><span id="retirementYears">22</span> 年</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">距離退休</div>
+                        <div class="detail-value"><span id="yearsToRetirement">33</span> 年</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">實質報酬率</div>
+                        <div class="detail-value"><span id="realReturn">0.49</span>%</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
