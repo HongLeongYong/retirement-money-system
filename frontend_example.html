@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>退休所需存款試算</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .container { background: #f5f5f5; padding: 20px; border-radius: 10px; }
+        .slider-container { margin: 20px 0; }
+        .slider { width: 100%; height: 8px; border-radius: 5px; background: #ddd; }
+        .result { background: white; padding: 15px; border-radius: 5px; margin-top: 20px; }
+        .highlight { font-size: 24px; color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>退休所需存款試算系統</h1>
+        
+        <div class="slider-container">
+            <label for="currentAge">目前年齡：</label>
+            <input type="range" id="currentAge" class="slider" 
+                   min="20" max="60" step="1" value="30">
+            <div><span id="currentAgeValue">30</span> 歲</div>
+        </div>
+        
+        <div class="slider-container">
+            <label for="retirementAge">預計退休年齡：</label>
+            <input type="range" id="retirementAge" class="slider" 
+                   min="50" max="70" step="1" value="65">
+            <div><span id="retirementAgeValue">65</span> 歲</div>
+        </div>
+        
+        <div class="slider-container">
+            <label for="lifeExpectancy">預期壽命：</label>
+            <input type="range" id="lifeExpectancy" class="slider" 
+                   min="70" max="100" step="1" value="85">
+            <div><span id="lifeExpectancyValue">85</span> 歲</div>
+        </div>
+        
+        <div class="slider-container">
+            <label for="monthlyExpense">退休後每月花費：</label>
+            <input type="range" id="monthlyExpense" class="slider" 
+                   min="10000" max="150000" step="5000" value="30000">
+            <div>NT$ <span id="expenseValue">30,000</span></div>
+        </div>
+        
+        <div class="slider-container">
+            <label for="currentSavings">目前資金：</label>
+            <input type="range" id="currentSavings" class="slider" 
+                   min="0" max="5000000" step="50000" value="0">
+            <div>NT$ <span id="currentSavingsValue">0</span></div>
+        </div>
+        
+        <div class="slider-container">
+            <label for="annualReturn">年報酬率：</label>
+            <input type="range" id="annualReturn" class="slider" 
+                   min="0" max="8" step="0.5" value="2">
+            <div><span id="annualReturnValue">2.0</span> %</div>
+        </div>
+        
+        <div class="slider-container">
+            <label for="inflationRate">通膨率：</label>
+            <input type="range" id="inflationRate" class="slider" 
+                   min="0" max="5" step="0.1" value="1.5">
+            <div><span id="inflationRateValue">1.5</span> %</div>
+        </div>
+        
+        <div class="result">
+            <h3>計算結果</h3>
+            <div class="highlight">退休時所需存款：<span id="savingsResult">計算中...</span></div>
+            <div class="highlight" style="color: #27ae60; margin-top: 10px;">每月應存金額：<span id="monthlySavingsNeeded">計算中...</span></div>
+            
+            <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #ddd; font-size: 14px; color: #666;">
+                <div>退休年數：<span id="retirementYears">22</span> 年</div>
+                <div>距離退休：<span id="yearsToRetirement">33</span> 年</div>
+                <div>實質報酬率：<span id="realReturn">0.49</span>% (扣除通膨後)</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 取得所有滑竿元素
+        const sliders = {
+            currentAge: document.getElementById('currentAge'),
+            retirementAge: document.getElementById('retirementAge'),
+            lifeExpectancy: document.getElementById('lifeExpectancy'),
+            monthlyExpense: document.getElementById('monthlyExpense'),
+            currentSavings: document.getElementById('currentSavings'),
+            annualReturn: document.getElementById('annualReturn'),
+            inflationRate: document.getElementById('inflationRate')
+        };
+        
+        // 取得顯示元素
+        const displays = {
+            currentAgeValue: document.getElementById('currentAgeValue'),
+            retirementAgeValue: document.getElementById('retirementAgeValue'),
+            lifeExpectancyValue: document.getElementById('lifeExpectancyValue'),
+            expenseValue: document.getElementById('expenseValue'),
+            currentSavingsValue: document.getElementById('currentSavingsValue'),
+            annualReturnValue: document.getElementById('annualReturnValue'),
+            inflationRateValue: document.getElementById('inflationRateValue'),
+            savingsResult: document.getElementById('savingsResult'),
+            monthlySavingsNeeded: document.getElementById('monthlySavingsNeeded'),
+            realReturn: document.getElementById('realReturn'),
+            retirementYears: document.getElementById('retirementYears'),
+            yearsToRetirement: document.getElementById('yearsToRetirement')
+        };
+        
+        // 預計算快取 (實際應從API取得)
+        const preCalculatedData = {};
+
+        // 儲存/還原滑桿狀態（避免重新整理後回到預設值）
+        const STORAGE_KEY = 'retirement_calculator_state_v1';
+
+        function saveState() {
+            const state = {};
+            Object.entries(sliders).forEach(([key, slider]) => {
+                state[key] = slider.value;
+            });
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (_) {
+                // 忽略（例如無痕模式或被禁用）
+            }
+        }
+
+        function restoreState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const state = JSON.parse(raw);
+                Object.entries(state).forEach(([key, value]) => {
+                    if (sliders[key] && value != null) sliders[key].value = value;
+                });
+            } catch (_) {
+                // 忽略壞資料
+            }
+        }
+
+        // 格式化數字
+        function formatNumber(num) {
+            return num.toLocaleString('zh-TW');
+        }
+        
+        // 即時計算函式
+        async function calculateSavings(params) {
+            try {
+                const response = await fetch('http://localhost:5001/api/calculate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(params)
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    return result.data;
+                }
+            } catch (error) {
+                console.error('計算錯誤:', error);
+            }
+            return null;
+        }
+
+        // 批次預計算：一次取得多個花費級距結果（供滑竿快取使用）
+        async function batchCalculate(params) {
+            try {
+                const response = await fetch('http://localhost:5001/api/batch_calculate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(params)
+                });
+                const result = await response.json();
+                if (result.success) return result.data;
+            } catch (error) {
+                console.error('批次計算錯誤:', error);
+            }
+            return null;
+        }
+        
+        // 取得目前所有參數
+        function getCurrentParams() {
+            return {
+                current_age: parseInt(sliders.currentAge.value),
+                retirement_age: parseInt(sliders.retirementAge.value),
+                life_expectancy: parseInt(sliders.lifeExpectancy.value),
+                monthly_expense: parseInt(sliders.monthlyExpense.value),
+                current_savings: parseInt(sliders.currentSavings.value),
+                annual_return: parseFloat(sliders.annualReturn.value) / 100,
+                inflation_rate: parseFloat(sliders.inflationRate.value) / 100
+            };
+        }
+
+        // batch key：排除 monthly_expense（因為 batch 會涵蓋整個級距）
+        function getBatchKey(params) {
+            return [
+                params.current_age,
+                params.retirement_age,
+                params.life_expectancy,
+                params.current_savings,
+                params.annual_return,
+                params.inflation_rate
+            ].join('|');
+        }
+
+        let batchCache = new Map(); // key -> data (expense -> result)
+        let lastBatchKey = null;
+        let latestBatchRequestId = 0;
+        let inFlightBatchKeys = new Set();
+
+        async function ensureBatchCache(params) {
+            const batchKey = getBatchKey(params);
+            if (batchCache.has(batchKey)) {
+                lastBatchKey = batchKey;
+                return;
+            }
+            if (inFlightBatchKeys.has(batchKey)) {
+                lastBatchKey = batchKey;
+                return;
+            }
+            lastBatchKey = batchKey;
+            inFlightBatchKeys.add(batchKey);
+
+            const requestId = ++latestBatchRequestId;
+            const payload = {
+                current_age: params.current_age,
+                retirement_age: params.retirement_age,
+                life_expectancy: params.life_expectancy,
+                current_savings: params.current_savings,
+                annual_return: params.annual_return,
+                inflation_rate: params.inflation_rate
+            };
+            const data = await batchCalculate(payload);
+            inFlightBatchKeys.delete(batchKey);
+            if (requestId !== latestBatchRequestId) return;
+            if (data) batchCache.set(batchKey, data);
+        }
+        
+        // 更新所有顯示值
+        function updateDisplays() {
+            const params = getCurrentParams();
+            
+            displays.currentAgeValue.textContent = params.current_age;
+            displays.retirementAgeValue.textContent = params.retirement_age;
+            displays.lifeExpectancyValue.textContent = params.life_expectancy;
+            displays.expenseValue.textContent = formatNumber(params.monthly_expense);
+            displays.currentSavingsValue.textContent = formatNumber(params.current_savings);
+            displays.annualReturnValue.textContent = (params.annual_return * 100).toFixed(1);
+            displays.inflationRateValue.textContent = (params.inflation_rate * 100).toFixed(1);
+            
+            // 計算衍生值
+            const retirementYears = params.life_expectancy - params.retirement_age;
+            const yearsToRetirement = params.retirement_age - params.current_age;
+            const realReturn = ((1 + params.annual_return) / (1 + params.inflation_rate) - 1) * 100;
+            
+            displays.retirementYears.textContent = retirementYears;
+            displays.yearsToRetirement.textContent = yearsToRetirement;
+            displays.realReturn.textContent = realReturn.toFixed(2);
+        }
+        
+        // 統一的滑竿事件處理
+        let debounceTimer = null;
+        let latestRequestId = 0;
+
+        async function handleSliderChange() {
+            updateDisplays();
+            saveState();
+            
+            const params = getCurrentParams();
+            
+            // 參數驗證
+            if (params.retirement_age <= params.current_age) {
+                displays.savingsResult.textContent = '退休年齡需大於目前年齡';
+                displays.monthlySavingsNeeded.textContent = '-';
+                if (debounceTimer) clearTimeout(debounceTimer);
+                return;
+            }
+            
+            if (params.life_expectancy <= params.retirement_age) {
+                displays.savingsResult.textContent = '預期壽命需大於退休年齡';
+                displays.monthlySavingsNeeded.textContent = '-';
+                if (debounceTimer) clearTimeout(debounceTimer);
+                return;
+            }
+
+            // 先用 batch 快取（若有）即時回填，提升滑竿體驗
+            const batchKey = getBatchKey(params);
+            const cached = batchCache.get(batchKey);
+            const cachedItem = cached ? cached[String(params.monthly_expense)] : null;
+            if (cachedItem) {
+                displays.savingsResult.textContent = `NT$ ${formatNumber(cachedItem.savings_needed)}`;
+                displays.monthlySavingsNeeded.textContent = `NT$ ${formatNumber(cachedItem.monthly_savings_needed)}`;
+            } else {
+                displays.savingsResult.textContent = '計算中...';
+                displays.monthlySavingsNeeded.textContent = '計算中...';
+                // 參數（非 monthly_expense）有變時，背景刷新 batch 快取
+                ensureBatchCache(params);
+            }
+
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(async () => {
+                const requestId = ++latestRequestId;
+                const data = await calculateSavings(getCurrentParams());
+                if (requestId !== latestRequestId) return; // 避免舊回應覆蓋新值
+
+                if (data) {
+                    displays.savingsResult.textContent = `NT$ ${formatNumber(data.savings_needed)}`;
+                    displays.monthlySavingsNeeded.textContent = `NT$ ${formatNumber(data.monthly_savings_needed)}`;
+                } else {
+                    displays.savingsResult.textContent = '計算失敗，請確認 API 是否啟動';
+                    displays.monthlySavingsNeeded.textContent = '-';
+                }
+            }, 150);
+        }
+        
+        // 為所有滑竿綁定事件
+        Object.values(sliders).forEach(slider => {
+            slider.addEventListener('input', handleSliderChange);
+        });
+        
+        // 初始化
+        restoreState();
+        updateDisplays();
+        ensureBatchCache(getCurrentParams());
+        handleSliderChange(); // 觸發初始計算
+    </script>
+</body>
+</html>
